@@ -331,7 +331,7 @@ export default function BasketSheet({
                       className="min-h-11 w-full rounded-xl border border-muted/30 bg-canvas px-3 text-sm"
                     />
                     {labels.length > 0 && (
-                      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+                      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {labels.map((l) => {
                           const on = r.labelIds.includes(l.id);
                           return (

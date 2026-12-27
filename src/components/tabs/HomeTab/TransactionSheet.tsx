@@ -396,7 +396,7 @@ export default function TransactionSheet({
 
           <div role="group" aria-labelledby="lbl-h">
             <h3 id="lbl-h" className="mb-0.5 text-xs text-muted">Labels (optional)</h3>
-            <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4">
+            <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {lblChips.map((l) => (
                 <Chip
                   key={l.id}
