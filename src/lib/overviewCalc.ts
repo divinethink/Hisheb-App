@@ -186,20 +186,6 @@ export function netWorthYtd(snapshots: readonly NetWorthSnapshotLite[], yyyymm: 
   return { baseYyyymm: base.yyyymm, currentYyyymm: cur.yyyymm, deltaMinor, deltaPct };
 }
 
-/** rule-based এক-লাইন insight (কোনো AI/ML না) — আগের মাসের savings শূন্য/অজানা হলে null।
- *  চিহ্ন বদলালে (ধনাত্মক ↔ ঋণাত্মক) % অর্থহীন (যেমন "546% lower"), তাই টাকার বাক্য। `fmtNet` সাইন-সহ টাকা-ফরম্যাট (UI দেয়)। */
-export function savingsInsight(currentSavingsMinor: number, previousSavingsMinor: number | null, fmtNet: (minor: number) => string = (m) => String(m)): string | null {
-  if (previousSavingsMinor === null || previousSavingsMinor === 0) return null;
-  if (currentSavingsMinor < 0 !== previousSavingsMinor < 0 && currentSavingsMinor !== 0) {
-    const verb = currentSavingsMinor < 0 ? 'turned negative' : 'turned positive';
-    return `Savings ${verb}: ${fmtNet(previousSavingsMinor)} last month → ${fmtNet(currentSavingsMinor)} this month`;
-  }
-  const diffPct = ((currentSavingsMinor - previousSavingsMinor) / Math.abs(previousSavingsMinor)) * 100;
-  if (Math.abs(diffPct) < 1) return null;
-  const rounded = Math.round(Math.abs(diffPct));
-  return `Savings ${rounded}% ${diffPct > 0 ? 'higher' : 'lower'} than last month`;
-}
-
 // ---- Overview Enrichment ধাপ ২ (Yearly view) — 1_3_Hisheb_App_Overview_UI_Enrichment.md §২/§৩ ----
 
 export interface MonthSavings {
@@ -595,32 +581,6 @@ export function spendPer100(txs: readonly TxLite[], topN = 5): SpendPer100 | nul
   return { segments, savingsPer100: !over ? (sav ? sav.value : 0) : null, overspendMinor, basis: over ? 'expense' : 'income' };
 }
 
-// ── কী ঠিক করলে টার্গেট ছোঁয়া যেত ──
-export interface TargetGap {
-  /** টার্গেট সঞ্চয়-হার ছুঁতে খরচ কতটা কম হওয়া দরকার ছিল */
-  needMinor: number;
-  /** একটামাত্র খাত কমালে কতটা (%) কমাতে হতো — খাত বড় → ছোট, শুধু যেগুলোর মোট ≥ needMinor (সর্বোচ্চ ৩টি); না থাকলে খালি */
-  options: { name: string; totalMinor: number; cutPct: number }[];
-}
-
-/** মাসের সঞ্চয়-হার টার্গেটের নিচে হলে ঘাটতি ও কোন খাত কতটা কমালে ছুঁত। আয় ≤ ০ বা টার্গেট ছোঁয়া থাকলে null। */
-export function targetGap(txs: readonly TxLite[], targetPct: number): TargetGap | null {
-  let income = 0;
-  let expense = 0;
-  for (const t of txs) {
-    if (t.type === 'income') income += t.amountMinor;
-    else expense += t.amountMinor;
-  }
-  if (income <= 0) return null;
-  const need = Math.round(expense - income * (1 - targetPct / 100));
-  if (need <= 0) return null;
-  const options = categoryList(txs, 'expense')
-    .filter((c) => c.totalMinor >= need)
-    .slice(0, 3)
-    .map((c) => ({ name: c.name, totalMinor: c.totalMinor, cutPct: (need / c.totalMinor) * 100 }));
-  return { needMinor: need, options };
-}
-
 // ── বড় একবারের খরচ ──
 export interface BigOneOffs {
   items: TxLite[];
@@ -770,81 +730,7 @@ export function noSpendCalendar(txs: readonly TxLite[], yyyymm: string, today: s
   return { days, noSpendCount, bestStreak: best, currentStreak };
 }
 
-// ── মাসের রিপোর্ট কার্ড (নিয়ম-ভিত্তিক ৩ লাইন) ──
-export interface ReportPart {
-  text: string;
-  tone?: 'good' | 'bad';
-}
-export type ReportLine = ReportPart[];
-
 export const DEFAULT_SAVINGS_TARGET_PCT = 20;
-
-const pctText = (v: number) => (Math.round(v * 10) / 10).toString();
-
-/**
- * ৩ লাইন: (১) খরচ গত মাসের তুলনায় + সঞ্চয়-হার টার্গেটের তুলনায়; (২) সবচেয়ে বেশি বাড়া খাত (গত মাসে > ০ থাকলে);
- * (৩) সবচেয়ে বড় ছোট-ফাঁক। যে লাইনের ডেটা নেই সেটা বাদ। টাকার অঙ্ক-ফরম্যাট UI-তে নয়, এখানে `fmtTaka` দিয়ে।
- */
-/** রিপোর্ট-লাইনের লেবেল — UI এগুলো দেখে লাইনের ধরন (বৃদ্ধি/ফাঁক) চেনে */
-export const REPORT_INCREASE_LABEL = 'সবচেয়ে বেশি বেড়েছে: ';
-export const REPORT_LEAK_LABEL = 'ছোট ফাঁকের শীর্ষে: ';
-
-export function monthReport(
-  txs: readonly TxLite[],
-  prevTxs: readonly TxLite[] | null,
-  targetPct: number | null,
-  fmtTaka: (minor: number) => string,
-  essentialCategories: readonly string[] = [],
-): ReportLine[] {
-  const lines: ReportLine[] = [];
-  let income = 0;
-  let expense = 0;
-  for (const t of txs) {
-    if (t.type === 'income') income += t.amountMinor;
-    else expense += t.amountMinor;
-  }
-  const target = targetPct ?? DEFAULT_SAVINGS_TARGET_PCT;
-  const pct = savingsRatePct(income, expense);
-  let prevExpense = 0;
-  if (prevTxs) for (const t of prevTxs) if (t.type === 'expense') prevExpense += t.amountMinor;
-
-  const l1: ReportLine = [];
-  let expenseDown: boolean | null = null;
-  if (prevTxs && prevExpense > 0) {
-    const diff = Math.round(((expense - prevExpense) / prevExpense) * 100);
-    if (diff === 0) l1.push({ text: 'খরচ গত মাসের প্রায় সমান' });
-    else {
-      expenseDown = diff < 0;
-      l1.push({ text: 'গত মাসের চেয়ে খরচ ' }, { text: `${Math.abs(diff)}% ${diff < 0 ? 'কম' : 'বেশি'}`, tone: diff < 0 ? 'good' : 'bad' });
-    }
-  }
-  if (pct != null) {
-    const gap = target - pct;
-    const lead = l1.length > 0 ? (expenseDown === true && gap > 0 ? ', তবে ' : expenseDown === false && gap <= 0 ? ', তবুও ' : ', আর ') : '';
-    if (gap > 0.05) l1.push({ text: `${lead}সঞ্চয়ের লক্ষ্য (${target}%) থেকে ` }, { text: `${pctText(gap)} পয়েন্ট`, tone: 'bad' }, { text: ' পিছিয়ে আছেন' });
-    else l1.push({ text: `${lead}সঞ্চয়ের লক্ষ্য (${target}%) ` }, { text: 'পূরণ হয়েছে', tone: 'good' });
-  }
-  if (l1.length > 0) lines.push(l1);
-
-  if (prevTxs && prevExpense > 0) {
-    const prevMap = new Map<string, number>();
-    for (const t of expenseOnly(prevTxs)) prevMap.set(t.categoryName, (prevMap.get(t.categoryName) ?? 0) + t.amountMinor);
-    const curMap = new Map<string, number>();
-    for (const t of expenseOnly(txs)) curMap.set(t.categoryName, (curMap.get(t.categoryName) ?? 0) + t.amountMinor);
-    let best: { name: string; inc: number; pct: number } | null = null;
-    for (const [name, cur] of curMap) {
-      const prev = prevMap.get(name) ?? 0;
-      if (prev <= 0 || cur <= prev) continue;
-      const inc = cur - prev;
-      if (!best || inc > best.inc) best = { name, inc, pct: Math.round((inc / prev) * 100) };
-    }
-    if (best) lines.push([{ text: REPORT_INCREASE_LABEL }, { text: best.name, tone: undefined }, { text: ` (+${best.pct}%)`, tone: 'bad' }]);
-  }
-
-  const leak = leakFinder(txs, 1, essentialCategories)[0];
-  if (leak) lines.push([{ text: REPORT_LEAK_LABEL }, { text: leak.name }, { text: ` — মাসে ${fmtTaka(leak.totalMinor)}` }]);
-  return lines;
-}
 
 // ───────── Overview → Yearly ধাপ ৩ ─────────
 // মাসিক সঞ্চয়-হার, লাইফস্টাইল ক্রিপ, আসল বৃদ্ধি, বিনিয়োগের সৎ রিপোর্ট। বিদ্যমান ডেটা থেকে derive, নতুন query/write নেই।
@@ -1086,18 +972,6 @@ export function trioCoverage(
     const recordedMinor = sumTxs(liveTxs[i].filter((t) => t.date.startsWith(`${year}-`))).expense;
     return recordedMinor < doc.totalExpenseMinor ? { year, recordedMinor, totalMinor: doc.totalExpenseMinor } : null;
   });
-}
-
-/** ছোট বিশ্লেষণ: চলতি বনাম আগের মাসে সবচেয়ে বেশি বাড়া/কমা ক্যাটাগরি (টাকার অঙ্কে)। ন্যূনতম ফারাক minMinor। */
-export function trioInsight(rows: readonly CategoryTrioRow[], minMinor = 50_000): { up: CategoryTrioRow | null; down: CategoryTrioRow | null } {
-  let up: CategoryTrioRow | null = null;
-  let down: CategoryTrioRow | null = null;
-  for (const r of rows) {
-    const d = r.minors[2] - r.minors[1];
-    if (d >= minMinor && (!up || d > up.minors[2] - up.minors[1])) up = r;
-    if (-d >= minMinor && (!down || -d > down.minors[1] - down.minors[2])) down = r;
-  }
-  return { up, down };
 }
 
 type NamePin = (name: string) => boolean;

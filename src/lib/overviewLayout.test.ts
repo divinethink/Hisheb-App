@@ -10,7 +10,7 @@ describe('overviewLayout', () => {
     expect(l.banners).toBe(true);
     expect(l.tabs.monthly.map((c) => c.id)).toEqual(CARD_DEFS.monthly.map((d) => d.id));
     expect(l.tabs.monthly.find((c) => c.id === 'leak')?.fold).toBe('closed');
-    expect(l.tabs.monthly.find((c) => c.id === 'report')?.fold).toBe('fixed');
+    expect(l.tabs.monthly.find((c) => c.id === 'oneoffs')?.fold).toBe('fixed');
     expect(l.tabs.monthly.every((c) => c.visible)).toBe(true);
   });
 
@@ -23,7 +23,7 @@ describe('overviewLayout', () => {
       { id: 'nope', visible: true, fold: 'fixed' },
       { id: 'keynums', visible: false, fold: 'open' },
       { id: 'keynums', visible: true, fold: 'fixed' },
-      { id: 'report', visible: 'yes', fold: 'fixed' },
+      { id: 'oneoffs', visible: 'yes', fold: 'fixed' },
       { id: 'hundred', visible: true, fold: 'wide' },
       'junk',
       null,
@@ -31,7 +31,7 @@ describe('overviewLayout', () => {
     expect(cards.filter((c) => c.id === 'keynums')).toHaveLength(1);
     expect(cards.find((c) => c.id === 'keynums')).toEqual({ id: 'keynums', visible: false, fold: 'open' });
     expect(cards.find((c) => c.id === 'nope')).toBeUndefined();
-    expect(cards.find((c) => c.id === 'report')).toEqual({ id: 'report', visible: true, fold: 'fixed' });
+    expect(cards.find((c) => c.id === 'oneoffs')).toEqual({ id: 'oneoffs', visible: true, fold: 'fixed' });
     expect(cards.find((c) => c.id === 'hundred')?.fold).toBe('fixed');
     expect(cards).toHaveLength(CARD_DEFS.monthly.length);
   });
@@ -39,15 +39,15 @@ describe('overviewLayout', () => {
   it('নতুন কার্ড (সেভ-তালিকায় নেই) শেষে যোগ হয়, সেভ-করা ক্রম অক্ষত', () => {
     const cards = sanitizeCards('monthly', [
       { id: 'keynums', visible: true, fold: 'fixed' },
-      { id: 'report', visible: true, fold: 'fixed' },
+      { id: 'oneoffs', visible: true, fold: 'fixed' },
     ]);
-    expect(cards.slice(0, 2).map((c) => c.id)).toEqual(['keynums', 'report']);
+    expect(cards.slice(0, 2).map((c) => c.id)).toEqual(['keynums', 'oneoffs']);
     expect(cards).toHaveLength(CARD_DEFS.monthly.length);
-    expect(cards[2]!.id).toBe('target');
+    expect(cards[2]!.id).toBe('hundred');
   });
 
   it('সীমা: ৪০-এর বেশি এন্ট্রি কাটা হয়', () => {
-    const many = Array.from({ length: 100 }, () => ({ id: 'report', visible: false, fold: 'open' }));
+    const many = Array.from({ length: 100 }, () => ({ id: 'oneoffs', visible: false, fold: 'open' }));
     expect(sanitizeCards('monthly', many)).toHaveLength(CARD_DEFS.monthly.length);
   });
 
@@ -58,8 +58,8 @@ describe('overviewLayout', () => {
 
   it('moveCard/updateCard: সরানো ও সীমা; মূল অ্যারে অপরিবর্তিত', () => {
     const base = defaultLayout().tabs.monthly;
-    expect(moveCard(base, 'target', -1).map((c) => c.id).slice(0, 2)).toEqual(['target', 'report']);
-    expect(moveCard(base, 'report', -1).map((c) => c.id)).toEqual(base.map((c) => c.id));
+    expect(moveCard(base, 'hundred', -1).map((c) => c.id).slice(0, 2)).toEqual(['hundred', 'oneoffs']);
+    expect(moveCard(base, 'oneoffs', -1).map((c) => c.id)).toEqual(base.map((c) => c.id));
     expect(moveCard(base, base[base.length - 1]!.id, 1).map((c) => c.id)).toEqual(base.map((c) => c.id));
     expect(updateCard(base, 'leak', { visible: false }).find((c) => c.id === 'leak')?.visible).toBe(false);
     expect(base.find((c) => c.id === 'leak')?.visible).toBe(true);

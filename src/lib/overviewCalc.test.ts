@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allTimeRows, categoryList, flowByMonth, monthRows, txsInMonth, txsInYear, yearDetailKind, avgMonthlyExpense, avgMonthlySavings, netWorthYtd, bestWorstMonth, categoryBreakdown, liveQueryStart, monthlyTotals, netWorthGrowthAllTime, resolveYear, runwayMonths, savingsInsight, savingsRatePct, snapshotAtOrBefore, trendSeries, yearlySavingsRates, netWorthBridge, recentMonths, goalProjection, netWorthPace, latestWithBreakdown, windowTotals, assetMix, emergencyFund, categoryTrio, categoryTxsForYear, trioCoverage, type HistoricalLite, type TxLite, type YearRow } from './overviewCalc';
+import { allTimeRows, categoryList, flowByMonth, monthRows, txsInMonth, txsInYear, yearDetailKind, avgMonthlyExpense, avgMonthlySavings, netWorthYtd, bestWorstMonth, categoryBreakdown, liveQueryStart, monthlyTotals, netWorthGrowthAllTime, resolveYear, runwayMonths, savingsRatePct, snapshotAtOrBefore, trendSeries, yearlySavingsRates, netWorthBridge, recentMonths, goalProjection, netWorthPace, latestWithBreakdown, windowTotals, assetMix, emergencyFund, categoryTrio, categoryTxsForYear, trioCoverage, type HistoricalLite, type TxLite, type YearRow } from './overviewCalc';
 
 const tx = (date: string, type: 'income' | 'expense', amountMinor: number, categoryName = 'A'): TxLite => ({ date, type, amountMinor, categoryName });
 const h2025: HistoricalLite = { year: 2025, totalIncomeMinor: 900, totalExpenseMinor: 600, totalDepositMinor: 5000 };
@@ -79,20 +79,6 @@ describe('Overview Enrichment ধাপ ১ (Monthly)', () => {
     const txs = [tx('2026-08-01', 'expense', 400), tx('2026-07-01', 'expense', 200), tx('2026-08-02', 'income', 999)];
     expect(avgMonthlyExpense(txs, ['2026-08', '2026-07', '2026-06'])).toBe(300);
     expect(avgMonthlyExpense(txs, ['2026-06'])).toBeNull();
-  });
-
-  it('savingsInsight — %-পার্থক্য, ছোট/অজানা হলে null', () => {
-    expect(savingsInsight(1200, 1000)).toBe('Savings 20% higher than last month');
-    expect(savingsInsight(800, 1000)).toBe('Savings 20% lower than last month');
-    expect(savingsInsight(1005, 1000)).toBeNull();
-    expect(savingsInsight(500, 0)).toBeNull();
-    expect(savingsInsight(500, null)).toBeNull();
-  });
-  it('savingsInsight — চিহ্ন বদলালে টাকার বাক্য (অর্থহীন % নয়)', () => {
-    const f = (m: number) => `${m >= 0 ? '+' : '−'}${Math.abs(m)}`;
-    expect(savingsInsight(-1720800, 387000, f)).toBe('Savings turned negative: +387000 last month → −1720800 this month');
-    expect(savingsInsight(5000, -2000, f)).toBe('Savings turned positive: −2000 last month → +5000 this month');
-    expect(savingsInsight(-200, -100, f)).toBe('Savings 100% lower than last month');
   });
 });
 

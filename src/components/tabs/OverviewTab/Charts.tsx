@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { categoryColorIndex, formatAmount, formatTakaWhole } from '../../../lib/format';
 import { getCategoryIcon } from '../../../lib/categoryIcons';
-import { splitTrio, trioInsight, type CategoryShare, type CategoryTrioRow, type TrioCoverage } from '../../../lib/overviewCalc';
+import { splitTrio, type CategoryShare, type CategoryTrioRow, type TrioCoverage } from '../../../lib/overviewCalc';
 
 // SVG url(#id) reference-এ React-এর useId() ফেরানো কোলন (":r0:") কিছু browser-এ ভাঙতে পারে —
 // তাই gradient-id বানানোর সময় সবসময় এই helper দিয়ে sanitize করা হবে (alnum+dash-ই থাকবে)।
@@ -81,7 +81,7 @@ function TrioRow({ r, ready, onSelect, yearly }: { r: CategoryTrioRow; ready: bo
   );
 }
 
-/** ৩ মাসের ক্যাটাগরি-তুলনা (ডেইলি-টাস্ক চিত্রের স্টাইল): ওপরে ছোট বিশ্লেষণ, নিচে নাম + ৩টি পিল; অনিয়মিতগুলো কলাপসিবলে। */
+/** ৩ মাসের ক্যাটাগরি-তুলনা (ডেইলি-টাস্ক চিত্রের স্টাইল): ওপরে মোট, নিচে নাম + ৩টি পিল; অনিয়মিতগুলো কলাপসিবলে। */
 export function CategoryTrio({
   rows,
   months,
@@ -90,9 +90,12 @@ export function CategoryTrio({
   onSelect,
   unit = 'month',
   coverage,
+  totals,
 }: {
   /** Yearly: [বছর-২, বছর-১, চলতি] — খাতওয়ারি ডেটা অসম্পূর্ণ হলে এন্ট্রি থাকে (†নোট; আংশিক আগের বছরের সাথে insight বন্ধ) */
   coverage?: readonly (TrioCoverage | null)[];
+  /** কলামভিত্তিক মোট ব্যয়; না দিলে সব খাতের (ভাঁজ করা সহ) যোগফল */
+  totals?: readonly [number, number, number];
   rows: readonly CategoryTrioRow[];
   months: readonly [string, string, string]; // unit=month: yyyymm × ৩; unit=year: yyyy × ৩
   ready: boolean; // আগের মাস/বছরের ডেটা লোড হয়েছে কি
@@ -106,35 +109,13 @@ export function CategoryTrio({
   if (rows.length === 0) return <p className="text-sm text-muted">No expenses in this period.</p>;
   const head = months.map((m) => (yearly ? m.slice(0, 4) : (MONTH_SHORT_TRIO[Number(m.slice(5, 7)) - 1] ?? m)));
   const partial = coverage ?? [];
-  // আগের/চলতি বছরের খাতওয়ারি ডেটা অসম্পূর্ণ হলে "বেড়েছে/কমেছে" মিথ্যা হবে — insight দেখানো হয় না
-  const { up, down } = ready && !partial[1] && !partial[2] ? trioInsight(rows) : { up: null, down: null };
   // Yearly: চলতি বছরের শীর্ষ ৭ খাত প্রধান (rows আগে থেকেই চলতি বছর বড়→ছোট), বাকি সব কলাপসিবলে। Monthly: আগের নিয়ম।
   const { main, rest } = yearly
     ? { main: rows.slice(0, 7), rest: rows.slice(7) }
     : ready ? splitTrio(rows, inProgress) : { main: [...rows], rest: [] as CategoryTrioRow[] };
-  const box = 'rounded-xl border px-3 py-2.5';
+  const colTotals = totals ?? [0, 1, 2].map((i) => rows.reduce((a, r) => a + r.minors[i], 0));
   return (
     <div className="flex flex-col gap-2.5">
-      {(down || up) && (
-        <div className="flex flex-col gap-2">
-          {down && (
-            <div className={`${box} border-income/25 bg-income/10`}>
-              <p className="text-sm font-semibold text-income">🌱 Biggest drop</p>
-              <p className="mt-0.5 text-xs text-fg">{down.name} is down {formatTakaWhole(down.minors[1] - down.minors[2])} from last {unit}.</p>
-            </div>
-          )}
-          {up && (
-            <div className={`${box} border-warning/30 bg-warning/10`}>
-              <p className="text-sm font-semibold text-warning">💛 Worth a look</p>
-              <p className="mt-0.5 text-xs text-fg">
-                {up.deltaPct == null
-                  ? `${up.name} is new this ${unit}: ${formatTakaWhole(up.minors[2])}.`
-                  : `${up.name} is up ${formatTakaWhole(up.minors[2] - up.minors[1])} (${Math.round(up.deltaPct)}%) from last ${unit}.`}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
       {inProgress && <p className="text-[11px] text-muted">* The current {unit} is still in progress, so its figures are incomplete.</p>}
       {partial.map((c, i) =>
         c ? (
@@ -149,6 +130,12 @@ export function CategoryTrio({
           <span className="min-w-0 flex-1">Category</span>
           {head.map((h, i) => (
             <span key={`${h}${i}`} className={`${pillW(yearly)} shrink-0 text-center ${i === 2 ? 'font-semibold text-primary' : ''}`}>{h}{i === 2 && inProgress ? '*' : ''}{partial[i] ? '†' : ''}</span>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 border-b border-muted/20 py-1.5">
+          <span className="min-w-0 flex-1 text-[13px] font-semibold text-fg">Total</span>
+          {colTotals.map((v, i) => (
+            <span key={i} className={`${PILL_BASE} ${pillW(yearly)} bg-primary/10 text-fg`}>{i < 2 && !ready ? '…' : v > 0 ? formatTakaWhole(v) : '—'}</span>
           ))}
         </div>
         <ul aria-label={`Expense by category, last 3 ${unit}s`}>

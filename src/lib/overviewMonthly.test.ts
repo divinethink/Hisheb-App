@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { bigOneOffs, targetGap, addDays, dailyExpense, leakFinder, monthReport, noSpendCalendar, spendPer100, weekdayIndex, weekdaySpend, type TxLite } from './overviewCalc';
+import { bigOneOffs, addDays, dailyExpense, leakFinder, noSpendCalendar, spendPer100, weekdayIndex, weekdaySpend, type TxLite } from './overviewCalc';
 
 const tx = (date: string, type: 'income' | 'expense', amountMinor: number, categoryName = 'A'): TxLite => ({ date, type, amountMinor, categoryName });
-const fmt = (m: number) => `৳${m / 100}`;
 
 describe('তারিখ-হেল্পার', () => {
   it('addDays মাস/বছর পেরোয়', () => {
@@ -133,58 +132,10 @@ describe('noSpendCalendar', () => {
   });
 });
 
-describe('monthReport', () => {
-  const cur = [tx('2026-10-01', 'income', 100000), tx('2026-10-02', 'expense', 40000, 'খাবার'), tx('2026-10-03', 'expense', 40000, 'ভাড়া')];
-  const prev = [tx('2026-09-01', 'income', 100000), tx('2026-09-02', 'expense', 40000, 'খাবার'), tx('2026-09-03', 'expense', 40000, 'ভাড়া')];
-  const flat = (l: ReturnType<typeof monthReport>[number]) => l.map((p) => p.text).join('');
-  it('খরচ কম + টার্গেটের নিচে', () => {
-    const lines = monthReport([tx('2026-10-01', 'income', 100000), tx('2026-10-02', 'expense', 72000, 'খাবার')], [tx('2026-09-02', 'expense', 80000, 'খাবার')], 40, fmt);
-    expect(flat(lines[0])).toBe('গত মাসের চেয়ে খরচ 10% কম, তবে সঞ্চয়ের লক্ষ্য (40%) থেকে 12 পয়েন্ট পিছিয়ে আছেন');
-  });
-  it('টার্গেট null → ডিফল্ট ২০%; ছুঁলে "ছুঁয়েছে"', () => {
-    const lines = monthReport(cur, prev, null, fmt);
-    expect(flat(lines[0])).toContain('(20%)');
-    expect(flat(lines[0])).toContain('পূরণ হয়েছে');
-  });
-  it('সবচেয়ে বাড়া খাত (গত মাসে > ০), নতুন খাত বাদ', () => {
-    const c2 = [...cur, tx('2026-10-04', 'expense', 20000, 'নতুন')];
-    const p2 = [tx('2026-09-02', 'expense', 20000, 'খাবার'), tx('2026-09-03', 'expense', 40000, 'ভাড়া')];
-    const lines = monthReport(c2, p2, 20, fmt);
-    expect(lines.map(flat).some((s) => s === 'সবচেয়ে বেশি বেড়েছে: খাবার (+100%)')).toBe(true);
-  });
-  it('prev না থাকলে শুধু সঞ্চয় লাইন; আয়ও না থাকলে কিছুই না', () => {
-    const lines = monthReport(cur, null, 20, fmt);
-    expect(lines).toHaveLength(1);
-    expect(flat(lines[0])).toBe('সঞ্চয়ের লক্ষ্য (20%) পূরণ হয়েছে');
-    expect(monthReport([tx('2026-10-01', 'expense', 100)], null, 20, fmt)).toEqual([]);
-  });
-  it('ছোট-ফাঁক লাইন', () => {
-    const leaks = Array.from({ length: 10 }, (_, i) => tx(`2026-10-${String(i + 1).padStart(2, '0')}`, 'expense', 5000, 'চা-নাস্তা'));
-    const lines = monthReport(leaks, null, 20, fmt);
-    expect(lines.map(flat)).toContain('ছোট ফাঁকের শীর্ষে: চা-নাস্তা — মাসে ৳500');
-  });
-});
-
 describe('dailyExpense', () => {
   it('শুধু expense যোগ করে', () => {
     const m = dailyExpense([tx('2026-10-01', 'expense', 100), tx('2026-10-01', 'expense', 50), tx('2026-10-01', 'income', 999)]);
     expect(m.get('2026-10-01')).toBe(150);
-  });
-});
-
-describe('targetGap', () => {
-  const txs = [tx('2026-10-01', 'income', 100000), tx('2026-10-02', 'expense', 60000, 'X'), tx('2026-10-03', 'expense', 30000, 'Y'), tx('2026-10-04', 'expense', 5000, 'Z')];
-  it('টার্গেট ২০% ছুঁতে ১৫০০০ কম খরচ দরকার; একক-খাত কাটার শতাংশ', () => {
-    // খরচ ৯৫০০০, টার্গেট-সীমা ৮০০০০ → need ১৫০০০
-    const g = targetGap(txs, 20)!;
-    expect(g.needMinor).toBe(15000);
-    expect(g.options.map((o) => o.name)).toEqual(['X', 'Y']); // Z (৫০০০) < need
-    expect(g.options[0].cutPct).toBeCloseTo(25, 5);
-    expect(g.options[1].cutPct).toBeCloseTo(50, 5);
-  });
-  it('টার্গেট ছোঁয়া বা আয় ০ হলে null', () => {
-    expect(targetGap(txs, 5)).toBeNull();
-    expect(targetGap([tx('2026-10-02', 'expense', 100)], 20)).toBeNull();
   });
 });
 
@@ -205,8 +156,8 @@ describe('bigOneOffs', () => {
   });
 });
 
-import { categoryTrio, trioInsight } from './overviewCalc';
-describe('categoryTrio / trioInsight', () => {
+import { categoryTrio } from './overviewCalc';
+describe('categoryTrio', () => {
   const a = [tx('2026-08-03', 'expense', 100_000, 'Food'), tx('2026-08-04', 'income', 900_000, 'Salary')];
   const b = [tx('2026-09-03', 'expense', 200_000, 'Food'), tx('2026-09-04', 'expense', 80_000, 'Gift')];
   const c = [tx('2026-10-03', 'expense', 500_000, 'Food'), tx('2026-10-05', 'expense', 10_000, 'Gift'), tx('2026-10-06', 'expense', 300_000, 'Tour')];
@@ -218,14 +169,8 @@ describe('categoryTrio / trioInsight', () => {
     expect(rows[1].deltaPct).toBeNull();
     expect(rows[0].deltaPct).toBe(150);
   });
-  it('বেশি বাড়া/কমা', () => {
-    const i = trioInsight(rows);
-    expect(i.up?.name).toBe('Food');
-    expect(i.down?.name).toBe('Gift'); // ৳৭০০ কমেছে (≥ ৳৫০০)
-  });
   it('খালি ইনপুটে খালি', () => {
     expect(categoryTrio([[], [], []])).toEqual([]);
-    expect(trioInsight([])).toEqual({ up: null, down: null });
   });
 });
 

@@ -31,8 +31,6 @@ const f = (id: string, title: string, defaultFold: Fold = 'fixed'): CardDef => (
 // ক্রম = বর্তমান Overview-র ক্রম। "More insights"-এর কার্ডগুলো আগে ভাঁজ-বন্ধ ছিল, তাই ডিফল্ট closed।
 export const CARD_DEFS: Record<OverviewTabKey, readonly CardDef[]> = {
   monthly: [
-    f('report', 'Report Card'),
-    f('target', 'টার্গেট ছুঁতে কী করা যেত'),
     f('oneoffs', 'Big One-Off Expenses'),
     f('hundred', 'Where My ৳100 Goes'),
     f('category', 'Expense by category'),

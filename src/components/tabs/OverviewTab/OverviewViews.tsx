@@ -8,7 +8,7 @@ import { YearlyBreakdown, YearsCard } from './BreakdownLists';
 import { Block, NoteGroup, OrderedCards } from './OverviewBits';
 import { defaultLayout, type OverviewLayout } from '../../../lib/overviewLayout';
 import { CategoryBarsMore, CategoryDonut, CategoryTrio, IncomeExpenseBars, IncomeExpenseLegend } from './Charts';
-import { BigOneOffCard, HundredCard, LeakCard, NoSpendCalendarCard, ReportCard, TargetGapCard, WeekdayCard } from './MonthlyCards';
+import { BigOneOffCard, HundredCard, LeakCard, NoSpendCalendarCard, WeekdayCard } from './MonthlyCards';
 import { LifestyleCreepCard, RealGrowthCard, SavingsRateCard } from './YearlyCards';
 import { AssetMixCard, GoalCard, NetWorthBridgeCard, RunwayCard } from './GoalCards';
 import { useMonthTransactions, useNetWorthSnapshots, useRangeTransactions, useSettings } from '../../../hooks/useData';
@@ -35,7 +35,6 @@ import {
   recentMonths,
   resolveYear,
   runwayMonths,
-  savingsInsight,
   savingsRatePct,
   snapshotAtOrBefore,
   type HistoricalLite,
@@ -241,7 +240,6 @@ export function MonthlyView({ uid, historical }: { uid: string; historical: read
             weekdayTxs={weekdayTx.state.status === 'ready' ? weekdayTx.state.data : null}
             weekdayEnd={weekdayEnd}
             today={today}
-            targetPct={settings.state.status === 'ready' ? settings.state.data.savingsTargetPct : null}
             essential={settings.state.status === 'ready' ? settings.state.data.essentialCategories : NO_ESSENTIAL}
             layout={settings.state.status === 'ready' ? settings.state.data.overviewLayout : DEFAULT_LAYOUT}
           />
@@ -263,7 +261,6 @@ function MonthlyBody({
   weekdayTxs,
   weekdayEnd,
   today,
-  targetPct,
   essential,
   layout,
 }: {
@@ -279,7 +276,6 @@ function MonthlyBody({
   weekdayTxs: readonly TxLite[] | null;
   weekdayEnd: string;
   today: string;
-  targetPct: number | null;
 }) {
   const t = useMemo(() => sumTotals(txs), [txs]);
   const cats = useMemo(() => categoryBreakdown(txs), [txs]);
@@ -294,12 +290,9 @@ function MonthlyBody({
   const savingsPct = savingsRatePct(t.income, t.expense);
 
   const prevT = prevTxs ? sumTotals(prevTxs) : null;
-  const prevSavings = prevT ? prevT.income - prevT.expense : null;
   const prevSavingsPct = prevT ? savingsRatePct(prevT.income, prevT.expense) : null;
   const savingsPctDeltaPt = savingsPct != null && prevSavingsPct != null ? savingsPct - prevSavingsPct : null;
-  const insight = savingsInsight(savings, prevSavings, formatNetTakaWhole);
   const inProgress = month === today.slice(0, 7);
-  const daysIn = Number(today.slice(8, 10));
 
   const currentSnap = snapshots ? snapshotAtOrBefore(snapshots, month) : null;
   const avgExpense = runwayTxs ? avgMonthlyExpense(runwayTxs, runwayMonthsList) : null;
@@ -310,19 +303,11 @@ function MonthlyBody({
   return (
     <>
       <Totals income={t.income} expense={t.expense} savings={savings} savingsPct={savingsPct} savingsPctDeltaPt={savingsPctDeltaPt} />
-      {layout.banners && (
-        <NoteGroup>
-          {inProgress ? `Month in progress (${daysIn} days) — figures are incomplete, so the comparison with last month isn’t for a full month.` : null}
-          {insight}
-          {partial ? 'Partial data — this period may include days recorded before the app was used.' : null}
-        </NoteGroup>
-      )}
+      {layout.banners && partial && <NoteGroup>Partial data — this period may include days recorded before the app was used.</NoteGroup>}
       <OrderedCards
         tab="monthly"
         layout={layout}
         cards={{
-          report: <ReportCard month={month} txs={txs} prevTxs={prevTxs} targetPct={targetPct} essential={essential} />,
-          target: <TargetGapCard txs={txs} targetPct={targetPct} />,
           oneoffs: <BigOneOffCard txs={txs} />,
           hundred: <HundredCard month={month} txs={txs} />,
           category: (
@@ -463,6 +448,11 @@ function YearlyBody({
   );
   const trio = useMemo(() => categoryTrio(trioInputs), [trioInputs]);
   const trioCov = useMemo(() => trioCoverage([year - 2, year - 1, year], historical, [prev2Txs ?? [], prevTxs ?? [], txs]), [historical, prev2Txs, prevTxs, txs, year]);
+  // Total সারি: বছরের সারাংশের মতো একই উৎস (doc থাকলে doc-এর মোট) — ক্যাটাগরি অসম্পূর্ণ হলেও মোট ঠিক থাকে
+  const trioTotals = useMemo(
+    () => [resolveYear(year - 2, historical, prev2Txs ?? []).expenseMinor, prevRow.expenseMinor, row.expenseMinor] as const,
+    [historical, prev2Txs, prevRow, row, year],
+  );
   const catTxs = trioInputs[2];
   const cats = useMemo(() => categoryBreakdown(catTxs), [catTxs]);
   const savingsPct = savingsRatePct(row.incomeMinor, row.expenseMinor);
@@ -539,7 +529,7 @@ function YearlyBody({
               <Section title="Three-Year Expense Comparison" icon={PieChart}>
                 <CategoryDonut items={cats} totalMinor={row.expenseMinor} />
                 <p className="-mt-1 mb-3 text-center text-[8px] text-muted">{year}</p>
-                <CategoryTrio rows={trio} months={trioYears} ready={prev2Txs != null && prevTxs != null} inProgress={year === thisYear} onSelect={setSelCat} unit="year" coverage={trioCov} />
+                <CategoryTrio rows={trio} months={trioYears} ready={prev2Txs != null && prevTxs != null} inProgress={year === thisYear} onSelect={setSelCat} unit="year" coverage={trioCov} totals={trioTotals} />
               </Section>
             ) : null,
           breakdown: <YearlyBreakdown uid={uid} historical={historical} thisYear={thisYear} snapshots={snapshots} />,
