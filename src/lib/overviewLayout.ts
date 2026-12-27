@@ -46,7 +46,7 @@ export const CARD_DEFS: Record<OverviewTabKey, readonly CardDef[]> = {
     f('realgrowth', 'আসল বৃদ্ধি'),
     f('monthbars', 'Income vs expense by month', 'closed'),
     f('category', 'Expense by category'),
-    f('breakdown', 'Yearly breakdown'),
+    f('breakdown', 'Monthly breakdown'),
   ],
   alltime: [
     f('networth', 'Net Worth'),

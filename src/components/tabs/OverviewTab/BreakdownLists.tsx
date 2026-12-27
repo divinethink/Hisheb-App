@@ -11,7 +11,6 @@ import {
   categoryList,
   flowByMonth,
   monthRows,
-  resolveYear,
   txsInMonth,
   txsInYear,
   yearDetailKind,
@@ -23,7 +22,7 @@ import {
   type YearRow,
 } from '../../../lib/overviewCalc';
 
-// Overview-এর দুটো collapsible তালিকা: Yearly → "Monthly breakdown", All-Time → "Years"।
+// Overview-এর দুটো collapsible তালিকা: Yearly → "Monthly breakdown" (বাছা বছর), All-Time → "Years"।
 // কোনো নতুন query/schema/rule নেই — Yearly লোড-হওয়া txs থেকে derive; All-Time-এ বছর খুললে তবেই সেই বছরের
 // date-range query (lazy)। ডিফল্টে সব বন্ধ; একটা খুললে আরেকটা বন্ধ হয় না। হিসাব src/lib/overviewCalc.ts-এ (pure)।
 
@@ -245,92 +244,18 @@ function YearMonths({
   );
 }
 
-interface YearBlockProps {
+/** Yearly ভিউ: ওপরে বাছা বছরের মাসভিত্তিক তালিকা (বছরের তালিকা শুধু All-Time-এ)। */
+export function MonthlyBreakdown(props: {
   uid: string;
   year: number;
   isHist: boolean;
   snapshots: readonly { yyyymm: string; flow?: MonthFlow }[] | null;
-  open: boolean;
-  onToggle: () => void;
-}
-
-/** row == null → লোড হচ্ছে। doc-বছরের মোট doc থেকে (C17), নইলে লাইভ লেনদেন থেকে। */
-function YearBlock({ row, ...p }: YearBlockProps & { row: YearRow | null }) {
-  const plain = `${ROW_GRID} min-h-11 border-t border-muted/10 px-4 py-1 text-sm text-muted`;
-  if (!row) {
-    return (
-      <div className={plain}>
-        <span>{p.year}</span>
-        <span className="col-span-3 text-center text-xs">…</span>
-        <span />
-      </div>
-    );
-  }
-  if (!p.isHist && row.incomeMinor === 0 && row.expenseMinor === 0) {
-    return (
-      <div className={plain}>
-        <span>{p.year}</span>
-        <span className="col-span-3 text-center text-xs">No data</span>
-        <span />
-      </div>
-    );
-  }
-  const id = `yb-${p.year}`;
-  return (
-    <div>
-      <SummaryRow
-        label={String(p.year)}
-        tag={p.isHist ? 'Pre-app record' : undefined}
-        income={row.incomeMinor}
-        expense={row.expenseMinor}
-        savings={row.savingsMinor}
-        open={p.open}
-        onToggle={p.onToggle}
-        controlsId={id}
-      />
-      {p.open && (
-        <div id={id}>
-          <YearMonths uid={p.uid} year={p.year} isHist={p.isHist} snapshots={p.snapshots} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function HistYearItem({ historical, ...p }: YearBlockProps & { historical: readonly HistoricalLite[] }) {
-  return <YearBlock {...p} row={resolveYear(p.year, historical, [])} />;
-}
-
-function LiveYearItem({ historical, ...p }: YearBlockProps & { historical: readonly HistoricalLite[] }) {
-  const tx = useRangeTransactions(p.uid, `${p.year}-01-01`, `${p.year}-12-31`);
-  return <YearBlock {...p} row={tx.state.status === 'ready' ? resolveYear(p.year, historical, tx.state.data) : null} />;
-}
-
-/** Yearly ভিউয়ের নিচে: সব বছর (নতুন → পুরনো), ডিফল্টে সব বন্ধ। বছর ট্যাপ → ১২ মাস → মাস ট্যাপ → খাতওয়ারি। */
-export function YearlyBreakdown({
-  uid,
-  historical,
-  thisYear,
-  snapshots,
-}: {
-  uid: string;
-  historical: readonly HistoricalLite[];
-  thisYear: number;
-  snapshots: readonly { yyyymm: string; flow?: MonthFlow }[] | null;
 }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const minYear = historical.length ? Math.min(thisYear, ...historical.map((h) => h.year)) : thisYear;
-  const years = Array.from({ length: thisYear - minYear + 1 }, (_, i) => thisYear - i);
   return (
-    <Card as="section" ariaLabel="Yearly breakdown" className="mx-4 mt-3 overflow-hidden pt-3">
-      <h2 className="px-4 text-[15px] font-semibold text-fg">Yearly breakdown</h2>
-      <p className="px-4 pb-2 text-xs text-muted">Tap a year to see its months.</p>
-      <ColumnHeads first="Year" />
-      {years.map((y) => {
-        const isHist = historical.some((h) => h.year === y);
-        const props = { uid, year: y, isHist, snapshots, historical, open: open.has(String(y)), onToggle: () => setOpen((s) => toggled(s, String(y))) };
-        return isHist ? <HistYearItem key={y} {...props} /> : <LiveYearItem key={y} {...props} />;
-      })}
+    <Card as="section" ariaLabel="Monthly breakdown" className="mx-4 mt-3 overflow-hidden pt-3">
+      <h2 className="px-4 text-[15px] font-semibold text-fg">Monthly breakdown · {props.year}</h2>
+      <p className="px-4 pb-2 text-xs text-muted">Tap a month to see its categories.</p>
+      <YearMonths key={props.year} {...props} />
     </Card>
   );
 }

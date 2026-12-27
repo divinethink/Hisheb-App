@@ -1,24 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { hasDirtyForms } from '../../pwa/dirtyForms';
+import { canStartPull } from '../../pwa/pullStart';
 
 // আঙুল দিয়ে নিচে টানলে রিলোড (owner-request ২০২৬-১০-৩০)। কেন কাস্টম: index.css-এ পেজ-ওভারস্ক্রল বন্ধ
 // (overscroll-behavior: none — নেভ বার স্থির রাখতে), তাই ব্রাউজারের নিজস্ব pull-to-refresh আর চলে না।
 // শুধু তখনই চালু: স্ক্রল-করা অংশ একদম উপরে, কোনো fullscreen/sheet খোলা নেই, অনুভূমিক সোয়াইপ নয়,
 // আর কোনো unsaved ফর্ম নেই (ডেটা হারানো এড়াতে)।
-const THRESHOLD = 70;
+const THRESHOLD = 70; // টান (px) এতটা হলে তবেই রিলোড = আঙুল প্রায় ১৪০px
 const MAX_PULL = 110;
-
-function canStart(target: EventTarget | null, root: HTMLElement): boolean {
-  let el = target instanceof HTMLElement ? target : null;
-  while (el && el !== root) {
-    const cs = getComputedStyle(el);
-    if (cs.position === 'fixed') return false; // ওভারলে/ফুল-স্ক্রিন পেজ/শিট
-    if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollTop > 0) return false;
-    el = el.parentElement;
-  }
-  return true;
-}
 
 export default function PullToRefresh({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -36,7 +26,7 @@ export default function PullToRefresh({ children }: { children: ReactNode }) {
     };
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
-      start.current = t && e.touches.length === 1 && !hasDirtyForms() && canStart(e.target, root) ? { x: t.clientX, y: t.clientY } : null;
+      start.current = t && e.touches.length === 1 && !hasDirtyForms() && canStartPull(e.target, root) ? { x: t.clientX, y: t.clientY } : null;
     };
     const onMove = (e: TouchEvent) => {
       const st = start.current;
@@ -56,9 +46,9 @@ export default function PullToRefresh({ children }: { children: ReactNode }) {
     const onEnd = () => {
       const was = pullRef.current;
       start.current = null;
-      if (was >= THRESHOLD * 0.5 && !hasDirtyForms()) {
+      if (was >= THRESHOLD && !hasDirtyForms()) {
         setLoading(true);
-        setP(THRESHOLD * 0.5);
+        setP(THRESHOLD);
         window.location.reload();
       } else {
         setP(0);
@@ -76,7 +66,7 @@ export default function PullToRefresh({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const ready = pull >= THRESHOLD * 0.5;
+  const ready = pull >= THRESHOLD;
   return (
     <div ref={rootRef} className="relative h-full">
       {(pull > 0 || loading) && (

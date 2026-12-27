@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 // PWA: manifest + service worker অটো-জেনারেট। registerType 'prompt' — auto-reload
 // হয় না; src/pwa/register.ts-এ dirty-check করে তবেই আপডেট প্রয়োগ হয়।
 export default defineConfig({
+  // Menu-র নিচে দেখানো ভার্সন-সময় (কোন build চলছে তা ফোনেই বোঝার জন্য)
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     VitePWA({

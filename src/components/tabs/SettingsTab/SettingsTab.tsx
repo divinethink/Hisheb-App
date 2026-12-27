@@ -86,6 +86,11 @@ function Row({
 const MODE_LABEL = { light: 'Light', dark: 'Dark', sepia: 'Sepia', system: 'System' } as const;
 
 // UI-লেবেল "Menu" (Audit 2026-09-15); ফোল্ডার-নাম ইচ্ছাকৃতভাবে SettingsTab
+const BUILD_LABEL =
+  typeof __BUILD_TIME__ === 'string'
+    ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(__BUILD_TIME__))
+    : null;
+
 export default function SettingsTab({ user }: { user: SessionUser }) {
   const { signOut } = useAuth();
   const [importOpen, setImportOpen] = useState(false);
@@ -198,6 +203,8 @@ export default function SettingsTab({ user }: { user: SessionUser }) {
       <MenuSection title="Danger zone">
         <MenuRow icon={Trash2} tint="danger" label="Delete data (permanent)" onClick={() => setBulkDeleteOpen(true)} danger />
       </MenuSection>
+
+      {BUILD_LABEL && <p className="mt-4 text-center text-xs text-muted">ভার্সন: {BUILD_LABEL}</p>}
 
       <footer className="mt-8 flex flex-col items-center gap-2">
         <button type="button" onClick={() => void signOut()} className="min-h-11 px-4 text-sm text-muted underline">

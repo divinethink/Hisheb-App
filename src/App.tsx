@@ -2,6 +2,7 @@ import { AuthProvider, useAuth } from './auth/AuthProvider';
 import LoginScreen from './auth/LoginScreen';
 import AppShell from './components/AppShell';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import UpdatePrompt from './components/common/UpdatePrompt';
 
 function Gate() {
   const { state } = useAuth();
@@ -19,6 +20,7 @@ export default function App() {
   return (
     <AuthProvider>
       <Gate />
+      <UpdatePrompt />
     </AuthProvider>
   );
 }

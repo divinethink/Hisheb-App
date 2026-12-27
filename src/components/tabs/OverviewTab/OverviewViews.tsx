@@ -4,7 +4,7 @@ import SkeletonLoader from '../../common/SkeletonLoader';
 import Card from '../../common/Card';
 import IconBadge from '../../common/IconBadge';
 import CategoryHistorySheet from './CategoryHistorySheet';
-import { YearlyBreakdown, YearsCard } from './BreakdownLists';
+import { MonthlyBreakdown, YearsCard } from './BreakdownLists';
 import { Block, NoteGroup, OrderedCards } from './OverviewBits';
 import { defaultLayout, type OverviewLayout } from '../../../lib/overviewLayout';
 import { CategoryBarsMore, CategoryDonut, CategoryTrio, IncomeExpenseBars, IncomeExpenseLegend } from './Charts';
@@ -532,7 +532,7 @@ function YearlyBody({
                 <CategoryTrio rows={trio} months={trioYears} ready={prev2Txs != null && prevTxs != null} inProgress={year === thisYear} onSelect={setSelCat} unit="year" coverage={trioCov} totals={trioTotals} />
               </Section>
             ) : null,
-          breakdown: <YearlyBreakdown uid={uid} historical={historical} thisYear={thisYear} snapshots={snapshots} />,
+          breakdown: isHist || txs.length > 0 ? <MonthlyBreakdown uid={uid} year={year} isHist={isHist} snapshots={snapshots} /> : null,
         }}
       />
       {selCat && <CategoryHistorySheet name={selCat} txs={txs} cats={cats} onClose={() => setSelCat(null)} />}
